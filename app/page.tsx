@@ -16,9 +16,11 @@ export default function HomePage() {
 
     async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
         event.preventDefault();
+
         setError("");
         setLoading(true);
         setStory("");
+        setImageUrl("");
 
         if (!entry || entry.length < 5) {
             setError("entry too short. please provide at least 5 characters.");
@@ -27,54 +29,99 @@ export default function HomePage() {
         }
 
         try {
-            fetch("/api/generate", {
+            const response = await fetch("/api/generate", {
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json",
                 },
                 body: JSON.stringify({ entry: entry.trim() }),
-            })
-                .then(async (response) => {
-                    if (!response.ok) {
-                        const data = await response.json();
-                        throw new Error(data.error || "Failed to generate story");
-                    }
-                    return response.json();
-                })
-                .then((data) => {
-                    setStory(data.story);
-                    setLoading(false);
-                    generateImage(data.story);
-                });
-        } catch (error) {
-            setError("Failed to generate story. Please try again.");
-        } finally {
+            });
+
+            if (!response.ok) {
+              const data = await response.json();
+
+              throw new Error(
+                data.error || "Failed to generate story"
+              );
+            }
+
+            const data = await response.json();
+
+            setStory(data.story);
+
+            await generateImage(data.story);
+                // .then(async (response) => {
+                //     if (!response.ok) {
+                //         const data = await response.json();
+                //         throw new Error(data.error || "Failed to generate story");
+                //     }
+                //     return response.json();
+                // })
+                // .then((data) => {
+                //     setStory(data.story);
+                //     setLoading(false);
+                //     generateImage(data.story);
+                // });
+        } 
+        catch (error: unknown) {
+          if (error instanceof Error) {
+            console.error("Story generation error: ", error.message);
+            setError(error.message);
+          }
+          else  {
+            console.error("Unknown error: ", error);
+            setError("Something went wrong. Please try again.");
+          }
+        } 
+        finally {
             setLoading(false);
         }
     };
 
     const generateImage = async (story: string) => {
         try {
-            const res = await fetch('/api/image', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ prompt: story })
+            const res = await fetch("/api/image", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                },
+                body: JSON.stringify({
+                    prompt: story,
+                }),
             });
 
-            const data = await res.json();
-
             if (!res.ok) {
-                throw new Error(data.error || "Failed to generate image");
+                const data = await res.json();
+
+                throw new Error(
+                    data.error || "Failed to generate image"
+                );
             }
-            
-            setImageUrl(data.imageUrl);
+
+            const imageBlob = await res.blob();
+
+            const objectUrl =
+                URL.createObjectURL(imageBlob);
+
+            setImageUrl(objectUrl);
+
         } catch (err: unknown) {
             if (err instanceof Error) {
-                console.error("Image Error:", err.message);
+                console.error(
+                    "Image Error:",
+                    err.message
+                );
+
                 setError(err.message);
             } else {
-                console.error("Unknown error:", err);
-                setError("An unexpected error occurred.");
+                console.error(
+                    "Unknown error:",
+                    err
+                );
+
+                setError(
+                    "An unexpected error occurred."
+                );
             }
         }
     };
